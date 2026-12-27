@@ -16,7 +16,7 @@ input[type=checkbox]{width:auto}
 canvas{width:100%;margin-top:16px;border:1px solid #8888}
 </style></head><body>
 <h1>Carteles de búsqueda</h1>
-<p>Versión 8</p>
+<p>Versión 9</p>
 <button id="copiar">Enviar formulario por WhatsApp</button>
 <label for="pega">Pega aquí la respuesta</label><textarea id="pega" rows="4"></textarea>
 <button id="volcar">Volcar en el cartel</button>
@@ -75,10 +75,15 @@ x.font='700 46px Roboto,sans-serif';x.fillStyle='#111';x.textAlign='center';x.fi
 x.font='700 66px Roboto,sans-serif';x.fillStyle='#111';x.textAlign='right';x.fillText('Apoya a la asociación',qx-50,yp+120);
 x.font='52px Roboto,sans-serif';x.fillText('Dona 1 € al mes en Teaming',qx-50,yp+210)}
 const AYUDA={nombre:'cómo se llama la mascota',rasgos:'ejemplo: mestizo, marrón, tamaño mediano',senas:'manchas, collar, arnés, cojera...',aviso:'ejemplo: muy asustadizo, no perseguir',localidad:'pueblo o ciudad donde se perdió',zona:'barrio, calle, parque o punto conocido',fecha:'día/mes/año y hora aproximada, ejemplo: 25/12/2026, 18:30',telefono:'donde quieres que te llamen',contacto1:'opcional, nombre de la persona de ese número'};
-$('copiar').onclick=()=>{const t=['*Datos para el cartel de búsqueda*','Escribe cada respuesta después de los dos puntos del final de la línea. Si no sabes algo o no quieres ponerlo, déjalo en blanco. No cambies los nombres de los campos.','','*Especie* (perro, gato u otros): ','',...F.map(([k,n])=>`*${n}* (${AYUDA[k]}): \n`),'Envía además 1 o 2 fotos recientes, nítidas y donde se vea bien el cuerpo y la cara.'].join('\n');location.href='https://wa.me/?text='+encodeURIComponent(t)};
+$('copiar').onclick=()=>{const t=['*Datos para el cartel de búsqueda*','Escribe cada respuesta al lado o debajo de su campo. Si no sabes algo o no quieres ponerlo, déjalo en blanco. No cambies los nombres de los campos.','','*Especie* (perro, gato u otros): ','',...F.map(([k,n])=>`*${n}* (${AYUDA[k]}): \n`),'Envía además 1 o 2 fotos recientes, nítidas y donde se vea bien el cuerpo y la cara.'].join('\n');location.href='https://wa.me/?text='+encodeURIComponent(t)};
 $('volcar').onclick=()=>{F.forEach(f=>$(f[0]).value='');$('alerta').value='SE BUSCA';let otra='';
-for(const l of $('pega').value.split('\n')){const m=l.match(/^[\s*_]*([^(:*_]+?)[\s*_]*(?:\([^)]*\))?[\s*_]*:(.*)$/);if(!m)continue;const n=m[1].trim().toLowerCase(),val=m[2].trim();
-if(n==='especie'){const a={perro:'PERRO PERDIDO',perra:'PERRA PERDIDA',gato:'GATO PERDIDO',gata:'GATA PERDIDA'}[val.toLowerCase().replace(/[^a-z]/g,'')];if(a)$('alerta').value=a;else if(!/^otros?$/i.test(val))otra=val}
+const R={};let k=null;
+for(const l of $('pega').value.split('\n')){const m=l.match(/^[\s*_]*([^(:*_]+?)[\s*_]*(?:\([^)]*\))?[\s*_]*:(.*)$/),n=m&&m[1].trim().toLowerCase();
+if(m&&(n==='especie'||F.some(f=>f[1].toLowerCase()===n))){k=n;R[k]=m[2].trim()}
+else if(/^\s*Envía además/.test(l))k=null;
+else if(k&&l.trim())R[k]=(R[k]+' '+l.trim()).trim()}
+for(const [n,val] of Object.entries(R)){
+if(n==='especie'){const a={perro:'PERRO PERDIDO',perra:'PERRA PERDIDA',gato:'GATO PERDIDO',gata:'GATA PERDIDA'}[val.toLowerCase().replace(/[^a-z]/g,'')];if(a)$('alerta').value=a;else if(!/^(otros?)?$/i.test(val))otra=val}
 const f=F.find(f=>f[1].toLowerCase()===n);if(f)$(f[0]).value=val}if(otra)$('rasgos').value=[otra,$('rasgos').value].filter(Boolean).join(', ');dibuja()};
 document.addEventListener('input',e=>{if(e.target.type!=='file')dibuja()});
 $('fotos').onchange=async e=>{fotos=await Promise.all([...e.target.files].slice(0,2).map(async f=>img(await leer(f))));dibuja()};
