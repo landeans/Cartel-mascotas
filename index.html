@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carteles de búsqueda</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:#f1f3f5;--fg:#16191d;--in:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#16191d;--fg:#f1f3f5;--in:#242930}}
+body{margin:0 auto;max-width:560px;padding:16px;background:var(--bg);color:var(--fg);font:16px Roboto,sans-serif}
+label{display:block;margin:10px 0 4px}
+input,select,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;border:1px solid #8888;border-radius:6px;background:var(--in);color:var(--fg)}
+button{margin-top:10px;font-weight:700}#pdf{background:#d90429;color:#fff}
+input[type=checkbox]{width:auto}
+canvas{width:100%;margin-top:16px;border:1px solid #8888}
+</style></head><body>
+<h1>Carteles de búsqueda</h1>
+<button id="copiar">Copiar formulario para WhatsApp</button>
+<label for="pega">Pega aquí la respuesta</label><textarea id="pega" rows="4"></textarea>
+<button id="volcar">Volcar en el cartel</button>
+<label for="alerta">Alerta</label><select id="alerta"><option>PERRO PERDIDO</option><option>PERRA PERDIDA</option><option>GATO PERDIDO</option><option>GATA PERDIDA</option><option>SE BUSCA</option></select>
+<div id="campos"></div>
+<label><input type="checkbox" id="recompensa"> Dejar hueco para escribir a mano</label>
+<label for="fotos">Fotos (1 o 2)</label><input type="file" id="fotos" accept="image/*" multiple>
+<label for="zoom">Ampliar foto</label><input type="range" id="zoom" min="1" max="3" step=".05" value="1">
+<label for="px">Mover a los lados</label><input type="range" id="px" min="0" max="1" step=".02" value=".5">
+<label for="py">Mover arriba y abajo</label><input type="range" id="py" min="0" max="1" step=".02" value=".5">
+<label for="logo">Logo de la asociación (se guarda en este móvil)</label><input type="file" id="logo" accept="image/*">
+<canvas id="c" width="2480" height="3508"></canvas>
+<button id="pdf">Descargar PDF A4</button><p id="aviso" role="status"></p>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d'),W=2480,H=3508,M=95;
+const URLT='https://www.teaming.net/asociacionbusquedasactivas';
+const F=[['nombre','Nombre'],['rasgos','Raza, color y tamaño'],['senas','Señas particulares'],['aviso','Aviso importante'],['zona','Zona'],['fecha','Fecha y hora'],['telefono','Teléfono'],['telefono2','Otro teléfono']];
+$('campos').innerHTML=F.map(([k,t])=>`<label for="${k}">${t}</label><input id="${k}">`).join('');
+let fotos=[],logo=null;
+const img=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
+const leer=f=>new Promise(ok=>{const r=new FileReader;r.onload=()=>ok(r.result);r.readAsDataURL(f)});
+function fit(t,max,size,font){do{x.font=font.replace('#',size);size-=4}while(x.measureText(t).width>max&&size>20)}
+function lineas(t,max){const out=[''];for(const p of t.split(/\s+/)){const i=out.length-1,n=(out[i]+' '+p).trim();if(x.measureText(n).width>max&&out[i])out.push(p);else out[i]=n}return out}
+function texto(t,y,color,px=W/2){x.fillStyle=color;x.textAlign='center';x.textBaseline='middle';x.fillText(t,px,y)}
+function caja(X,Y,w,h,color){x.fillStyle=color;x.fillRect(X,Y,w,h)}
+function foto(i,X,Y,w,h){const s=Math.max(w/i.width,h/i.height)*$('zoom').value,sw=w/s,sh=h/s;x.drawImage(i,(i.width-sw)*$('px').value,(i.height-sh)*$('py').value,sw,sh,X,Y,w,h)}
+function dibuja(){
+const v=k=>$(k).value.trim(),A=W-2*M;
+caja(0,0,W,H,'#fff');
+caja(M,M,A,430,'#d90429');fit($('alerta').value,A-80,340,'#px Anton,Impact,sans-serif');texto($('alerta').value,M+230,'#fff');
+const bloques=[];
+const parrafo=(t,size,peso,color,fondo)=>{if(!t)return;const font=`${peso} ${size}px Roboto,Arial,sans-serif`;x.font=font;const l=lineas(t,A-80).slice(0,3),lh=size*1.2,h=l.length*lh+24;
+bloques.push({h,d:y=>{if(fondo)caja(M,y,A,h,fondo);l.forEach((s,i)=>{fit(s,A-40,size,`${peso} #px Roboto,Arial,sans-serif`);texto(s,y+12+lh*(i+.5),color)})}})};
+parrafo(v('nombre').toUpperCase(),170,700,'#d90429');
+parrafo(v('rasgos'),90,700,'#111');
+parrafo(v('senas'),78,400,'#222');
+parrafo(v('aviso').toUpperCase(),90,700,'#000','#ffb703');
+parrafo([v('zona'),v('fecha')].filter(Boolean).join(', '),78,700,'#111','#eceff3');
+if($('recompensa').checked)bloques.push({h:200,d:y=>{x.strokeStyle='#111';x.lineWidth=6;x.strokeRect(M+3,y+10,A-6,180)}});
+const tels=[v('telefono'),v('telefono2')].filter(Boolean),hT=tels.length>1?470:310,hP=360;
+const resto=bloques.reduce((s,b)=>s+b.h+20,0),y0=M+455,hF=H-M-hP-hT-resto-y0-45;
+if(!fotos.length){caja(M,y0,A,hF,'#ddd');x.font='90px Roboto,sans-serif';texto('Foto de la mascota',y0+hF/2,'#555')}
+else{const w=(A-(fotos.length-1)*25)/fotos.length;fotos.forEach((f,i)=>foto(f,M+i*(w+25),y0,w,hF))}
+let y=y0+hF+20;for(const b of bloques){b.d(y);y+=b.h+20}
+caja(M,y,A,hT,'#000');
+(tels.length?tels:['Teléfono']).forEach((t,i)=>{fit(t,A-100,230,'#px Anton,Impact,sans-serif');texto(t,y+160+i*170,'#fff')});
+const yp=H-M-hP+25,q=qrcode(0,'M');q.addData(URLT);q.make();
+const n=q.getModuleCount(),m=Math.floor(330/n),qx=W-M-n*m;
+x.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect(qx+k*m,yp+r*m,m,m);
+if(logo){const s=Math.min(520/logo.width,320/logo.height);x.drawImage(logo,M,yp,logo.width*s,logo.height*s)}
+x.font='700 66px Roboto,sans-serif';x.fillStyle='#111';x.textAlign='right';x.fillText('Apoya a la asociación',qx-50,yp+120);
+x.font='52px Roboto,sans-serif';x.fillText('Dona 1 € al mes en Teaming',qx-50,yp+210)}
+$('copiar').onclick=()=>{const t='Rellena lo que sepas; lo demás déjalo en blanco y envía las fotos aparte.\n'+F.map(f=>f[1]+': ').join('\n');navigator.clipboard.writeText(t).then(()=>$('aviso').textContent='Formulario copiado',()=>$('pega').value=t)};
+$('volcar').onclick=()=>{F.forEach(f=>$(f[0]).value='');for(const l of $('pega').value.split('\n')){const i=l.indexOf(':');const f=F.find(f=>l.slice(0,i).replace(/[*_\[\]]/g,'').trim().toLowerCase()===f[1].toLowerCase());if(i>0&&f)$(f[0]).value=l.slice(i+1).trim()}dibuja()};
+document.addEventListener('input',e=>{if(e.target.type!=='file')dibuja()});
+$('fotos').onchange=async e=>{fotos=await Promise.all([...e.target.files].slice(0,2).map(async f=>img(await leer(f))));dibuja()};
+$('logo').onchange=async e=>{const d=await leer(e.target.files[0]);logo=await img(d);try{localStorage.setItem('logo',d)}catch(_){}dibuja()};
+$('pdf').onclick=()=>{const falta=[!fotos.length&&'la foto',!$('rasgos').value.trim()&&'raza, color y tamaño',!$('telefono').value.trim()&&'el teléfono'].filter(Boolean);
+if(falta.length){$('aviso').textContent='Falta: '+falta.join(', ');return}
+dibuja();const p=new jspdf.jsPDF({unit:'mm',format:'a4'});p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);p.save('cartel-'+($('nombre').value.trim()||'mascota')+'.pdf');$('aviso').textContent='PDF descargado'};
+try{const d=localStorage.getItem('logo');if(d)img(d).then(i=>{logo=i;dibuja()})}catch(_){}
+Promise.all([document.fonts.load('100px Anton'),document.fonts.load('700 100px Roboto')]).finally(dibuja);
+</script></body></html>
